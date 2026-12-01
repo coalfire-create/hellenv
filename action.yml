@@ -1,4 +1,4 @@
-name: hellenv
+name: "Hostile Environment Tests (hellenv)"
 description: "Run your tests where your users live: Turkish locale, Unicode and emoji paths, UTC+14, leap day, the year 2038."
 author: Jeonghan Lee
 branding:
