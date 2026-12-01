@@ -5,28 +5,55 @@ on:
 jobs:
   hunt:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        repo:
-          - pallets/click
-          - python-humanize/humanize
-          - arrow-py/arrow
-          - dateutil/dateutil
-          - pypa/packaging
-          - python-poetry/tomlkit
-          - jmespath/jmespath.py
-          - astanin/python-tabulate
-          - jazzband/prettytable
-          - marshmallow-code/marshmallow
-          - tqdm/tqdm
-          - pallets/markupsafe
+        include:
+          - repo: python-humanize/humanize
+            install: pip install -e . pytest freezegun
+            test: python -m pytest -q -x -p no:cacheprovider --ignore=tests/test_benchmarks.py
+          - repo: python-poetry/tomlkit
+            install: pip install -e . pytest
+            test: python -m pytest -q -x -p no:cacheprovider
+          - repo: arrow-py/arrow
+            install: pip install -e . -r requirements/requirements-tests.txt
+            test: python -m pytest -q -x -p no:cacheprovider -o addopts=""
+          - repo: dateutil/dateutil
+            install: pip install -e . pytest freezegun hypothesis six
+            test: python -m pytest -q -x -p no:cacheprovider -o addopts=""
+          - repo: tqdm/tqdm
+            install: pip install -e . pytest pytest-asyncio pytest-timeout
+            test: python -m pytest -q -x -p no:cacheprovider -k "not perf"
+          - repo: pypa/packaging
+            install: pip install -e . pytest pretend
+            test: python -m pytest -q -x -p no:cacheprovider -o addopts=""
+          - repo: tox-dev/platformdirs
+            install: pip install -e . pytest pytest-mock appdirs
+            test: python -m pytest -q -x -p no:cacheprovider -o addopts=""
+          - repo: python-babel/babel
+            install: pip install -e . pytest freezegun
+            test: python -m pytest -q -x -p no:cacheprovider -o addopts=""
+          - repo: python-attrs/attrs
+            install: pip install -e . pytest hypothesis
+            test: python -m pytest -q -x -p no:cacheprovider -o addopts=""
+          - repo: jd/tenacity
+            install: pip install -e . pytest tornado typeguard
+            test: python -m pytest -q -x -p no:cacheprovider -o addopts=""
+          - repo: un33k/python-slugify
+            install: pip install -e . pytest
+            test: python -m pytest -q -x -p no:cacheprovider
+          - repo: hynek/structlog
+            install: pip install -e . pytest pytest-asyncio freezegun pretend simplejson rich better-exceptions
+            test: python -m pytest -q -x -p no:cacheprovider -o addopts=""
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
           repository: ${{ matrix.repo }}
           path: target
+          submodules: recursive
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -34,12 +61,11 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq faketime locales >/dev/null
           sudo locale-gen tr_TR.UTF-8 de_DE.UTF-8 >/dev/null
       - working-directory: target
-        run: |
-          pip install -q -e . 2>/dev/null || pip install -q .
-          pip install -q pytest freezegun hypothesis pytest-mock pretend simplejson pytz pytest-timeout pytest-lazy-fixtures time-machine 2>/dev/null || true
-          for f in requirements/tests.txt requirements-test.txt requirements/test.txt test-requirements.txt requirements-dev.txt; do [ -f "$f" ] && pip install -q -r "$f" || true; done
+        run: ${{ matrix.install }}
       - working-directory: target
-        run: PYTHONPATH=$GITHUB_WORKSPACE python -m hellenv --no-fail --timeout 600 --json ../result.json -- python -m pytest -q -x -p no:cacheprovider
+        env:
+          TEST_CMD: ${{ matrix.test }}
+        run: PYTHONPATH=$GITHUB_WORKSPACE python -m hellenv --no-fail --timeout 900 --json ../result.json -- "$TEST_CMD"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
