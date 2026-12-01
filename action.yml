@@ -1,0 +1,55 @@
+name: hellenv
+description: Run your tests where your users live: Turkish locale, Unicode and emoji paths, UTC+14, leap day, the year 2038.
+author: Jeonghan Lee
+branding:
+  icon: zap
+  color: red
+inputs:
+  command:
+    description: The test command, e.g. "pytest -q" or "npm test". It must pass normally.
+    required: true
+  only:
+    description: Comma-separated environments or groups (locale, path, timezone, time, env). Default all.
+    required: false
+    default: ""
+  skip:
+    description: Comma-separated environments or groups to leave out.
+    required: false
+    default: ""
+  fail-on-break:
+    description: Fail the job when an environment breaks the tests.
+    required: false
+    default: "true"
+  timeout:
+    description: Seconds per run.
+    required: false
+    default: "900"
+runs:
+  using: composite
+  steps:
+    - name: Install libfaketime and locales
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update -qq >/dev/null
+        sudo apt-get install -y -qq faketime locales >/dev/null
+        sudo locale-gen tr_TR.UTF-8 de_DE.UTF-8 >/dev/null
+    - name: Install libfaketime
+      if: runner.os == 'macOS'
+      shell: bash
+      run: brew install libfaketime >/dev/null 2>&1 || echo "libfaketime unavailable; time-travel environments will be skipped"
+    - name: Run hellenv
+      shell: bash
+      env:
+        HELLENV_CMD: ${{ inputs.command }}
+        HELLENV_ONLY: ${{ inputs.only }}
+        HELLENV_SKIP: ${{ inputs.skip }}
+        HELLENV_FAIL: ${{ inputs.fail-on-break }}
+        HELLENV_TIMEOUT: ${{ inputs.timeout }}
+        PYTHONPATH: ${{ github.action_path }}
+      run: |
+        args=(--timeout "$HELLENV_TIMEOUT")
+        [ -n "$HELLENV_ONLY" ] && args+=(--only "$HELLENV_ONLY")
+        [ -n "$HELLENV_SKIP" ] && args+=(--skip "$HELLENV_SKIP")
+        [ "$HELLENV_FAIL" != "true" ] && args+=(--no-fail)
+        python3 -m hellenv "${args[@]}" -- "$HELLENV_CMD"

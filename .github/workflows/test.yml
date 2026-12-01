@@ -1,0 +1,49 @@
+name: tests
+on:
+  push:
+  pull_request:
+jobs:
+  unit:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m unittest discover -s tests -v
+  # hellenv must catch every bug planted in examples/fragile, and only those
+  catches-planted-bugs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq faketime locales >/dev/null
+          sudo locale-gen tr_TR.UTF-8 de_DE.UTF-8 >/dev/null
+          python3 -m pip install -q --break-system-packages pytest
+      - working-directory: examples/fragile
+        run: PYTHONPATH=$GITHUB_WORKSPACE python3 -m hellenv --no-fail --json out.json -- python3 -m pytest -q -p no:cacheprovider
+      - working-directory: examples/fragile
+        run: |
+          python3 - <<'PY'
+          import json
+          res = {r["name"]: r["status"] for r in json.load(open("out.json"))}
+          print(res)
+          must_fail = {"spaces-and-emoji-path", "leap-day", "year-2030", "year-2038"}
+          bad = [k for k in must_fail if res.get(k) != "FAIL"]
+          assert not bad, f"hellenv missed planted bugs in: {bad}"
+          assert res["baseline"] == "PASS"
+          PY
+  # the published action, used the way a project would use it
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m pip install -q --break-system-packages pytest
+      - uses: ./
+        with:
+          command: cd examples/fragile && python3 -m pytest -q -p no:cacheprovider
+          fail-on-break: "false"

@@ -1,0 +1,47 @@
+# Run hellenv against popular projects. Findings are triaged by hand before anyone reports them upstream.
+name: hunt
+on:
+  workflow_dispatch:
+jobs:
+  hunt:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        repo:
+          - pallets/click
+          - python-humanize/humanize
+          - arrow-py/arrow
+          - dateutil/dateutil
+          - pypa/packaging
+          - python-poetry/tomlkit
+          - jmespath/jmespath.py
+          - astanin/python-tabulate
+          - jazzband/prettytable
+          - marshmallow-code/marshmallow
+          - tqdm/tqdm
+          - pallets/markupsafe
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ matrix.repo }}
+          path: target
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq faketime locales >/dev/null
+          sudo locale-gen tr_TR.UTF-8 de_DE.UTF-8 >/dev/null
+      - working-directory: target
+        run: |
+          pip install -q -e . 2>/dev/null || pip install -q .
+          pip install -q pytest freezegun hypothesis pytest-mock pretend simplejson pytz pytest-timeout pytest-lazy-fixtures time-machine 2>/dev/null || true
+          for f in requirements/tests.txt requirements-test.txt requirements/test.txt test-requirements.txt requirements-dev.txt; do [ -f "$f" ] && pip install -q -r "$f" || true; done
+      - working-directory: target
+        run: PYTHONPATH=$GITHUB_WORKSPACE python -m hellenv --no-fail --timeout 600 --json ../result.json -- python -m pytest -q -x -p no:cacheprovider
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: result-${{ strategy.job-index }}
+          path: result.json

@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hellenv"
+version = "0.1.0"
+description = "Run your tests where your users live: Turkish locale, Unicode and emoji paths, UTC+14, leap day, the year 2038."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Jeonghan Lee" }]
+dependencies = []
+keywords = ["testing", "ci", "github-action", "locale", "timezone", "faketime", "y2038", "i18n"]
+
+[project.scripts]
+hellenv = "hellenv.cli:main"
+
+[tool.setuptools]
+packages = ["hellenv"]
